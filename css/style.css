@@ -43,7 +43,7 @@ button, input, select, textarea { font: inherit; }
 .loom-detail-actions { display:flex; align-items:center; gap:6px; }
 .loom-popover-close { width:30px; height:30px; flex:0 0 30px; border:1px solid var(--border); border-radius:4px; background:#fff; color:var(--muted); font-size:20px; line-height:1; cursor:pointer; }
 .loom-popover-close:hover { border-color:var(--ink); color:var(--ink); }
-.loom-stock-summary { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+.loom-stock-summary { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-bottom:16px; }
 .loom-stock-summary > div { display:flex; flex-direction:column; gap:3px; padding:10px 12px; border-radius:5px; background:#f3f7f2; }
 .loom-stock-summary strong { color:var(--warp); font-family:var(--mono); font-size:20px; }
 .loom-stock-summary span { color:var(--muted); font-size:11px; }
@@ -52,6 +52,9 @@ button, input, select, textarea { font: inherit; }
 .loom-roll-list li { display:flex; justify-content:space-between; gap:12px; padding:9px 2px; border-top:1px solid #eee9e1; color:var(--ink); font-size:12px; }
 .loom-roll-list li span { min-width:0; overflow-wrap:anywhere; }
 .loom-roll-list li strong { flex:0 0 auto; font-family:var(--mono); font-size:11px; }
+.loom-roll-status { margin-left:6px; color:var(--muted); font-size:10px; font-weight:700; text-transform:uppercase; }
+.loom-roll-status.ready { color:var(--warp); }
+.loom-roll-status.sold { color:#b45309; }
 .loom-empty { padding:14px 10px; border-radius:4px; background:#f7f5f0; color:var(--muted); font-size:12px; text-align:center; }
 @media (max-width:560px) {
     .loom-details { top:62px; right:10px; width:calc(100% - 20px); padding:13px; }

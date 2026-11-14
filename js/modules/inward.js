@@ -285,11 +285,21 @@ function renderLoomDetails(loom) {
     const details = document.getElementById('loomDetails');
     if (!details) return;
     const beam = cachedRecords.find(record => record.type === 'beam' && normalizeLoomValue(record.wbLoom) === normalizeLoomValue(loom));
-    const readyRolls = cachedGreyRolls.filter(roll => roll.status === 'Ready' && (
-        normalizeLoomValue(roll.loom) === normalizeLoomValue(loom)
-        || (beam && normalizeLoomValue(roll.beam) === normalizeLoomValue(beam.id))
+    const loomBeams = cachedRecords.filter(record => record.type === 'beam' && (
+        normalizeLoomValue(record.wbLoom) === normalizeLoomValue(loom)
+        || (record.finishHistory || []).some(finish => normalizeLoomValue(finish.loom) === normalizeLoomValue(loom))
     ));
-    const totalMeters = readyRolls.reduce((total, roll) => total + (Number(roll.meters) || 0), 0);
+    const beamIds = new Set(loomBeams.map(record => normalizeLoomValue(record.id)));
+    const loomRolls = cachedGreyRolls.filter(roll => {
+        const status = String(roll.status || '').toLowerCase();
+        return roll.quality !== 'Defective' && (status === 'ready' || status === 'sold') && (
+            normalizeLoomValue(roll.loom) === normalizeLoomValue(loom)
+            || beamIds.has(normalizeLoomValue(roll.beam))
+        );
+    });
+    const readyRolls = loomRolls.filter(roll => String(roll.status || '').toLowerCase() === 'ready');
+    const soldRolls = loomRolls.filter(roll => String(roll.status || '').toLowerCase() === 'sold');
+    const totalMeters = loomRolls.reduce((total, roll) => total + (Number(roll.meters) || 0), 0);
     details.classList.remove('hidden');
     details.innerHTML = `
         <div class="loom-details-header">
@@ -304,10 +314,15 @@ function renderLoomDetails(loom) {
         </div>
         <div class="loom-stock-summary">
             <div><strong>${readyRolls.length}</strong><span>Ready rolls</span></div>
+            <div><strong>${soldRolls.length}</strong><span>Sold rolls</span></div>
             <div><strong>${totalMeters}</strong><span>Total meters</span></div>
         </div>
-        <div class="loom-roll-heading">Ready grey stock</div>
-        ${readyRolls.length ? `<ul class="loom-roll-list">${readyRolls.map(roll => `<li><span>${escapeHtml(roll.no)}</span><strong>${Number(roll.meters) || 0} m</strong></li>`).join('')}</ul>` : '<div class="loom-empty">No Ready grey rolls for this loom.</div>'}
+        <div class="loom-roll-heading">Ready and sold rolls</div>
+        ${loomRolls.length ? `<ul class="loom-roll-list">${loomRolls.map(roll => {
+            const status = String(roll.status || 'Unknown');
+            const statusClass = status.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+            return `<li><span>${escapeHtml(roll.no)} <small class="loom-roll-status ${statusClass}">${escapeHtml(status)}</small></span><strong>${Number(roll.meters) || 0} m</strong></li>`;
+        }).join('')}</ul>` : '<div class="loom-empty">No grey rolls recorded for this loom.</div>'}
     `;
     details.querySelector('#finishLoomBtn')?.addEventListener('click', async () => {
         const estimatedWastage = Math.max(0, Number(beam.wbLength || 0) - Number(beam.usedMeters || 0));
