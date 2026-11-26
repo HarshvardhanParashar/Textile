@@ -68,6 +68,24 @@ async function assignCurrentRecordsToOutlet() {
     console.log(`✅ Existing records assigned to outlet: ${defaultOutlet.name}`);
 }
 
+async function migrateGreyRollIndexes() {
+    const indexes = await GreyRoll.collection.indexes();
+    const globalRollNumberIndexes = indexes.filter(index =>
+        index.unique &&
+        Object.keys(index.key).length === 1 &&
+        index.key.no === 1
+    );
+
+    for (const index of globalRollNumberIndexes) {
+        await GreyRoll.collection.dropIndex(index.name);
+    }
+
+    await GreyRoll.collection.createIndex(
+        { outletId: 1, no: 1 },
+        { unique: true }
+    );
+}
+
 async function mergeDuplicateSpareParts() {
     const spares = await SparePart.find().sort({ createdAt: 1 });
     const groups = new Map();
@@ -179,6 +197,7 @@ mongoose.connect(connString)
 
     await mergeDuplicateSpareParts();
     await assignCurrentRecordsToOutlet();
+    await migrateGreyRollIndexes();
 
     const User = (await import('./models/User.js')).default;
     const superAdminExists = await User.findOne({ username: 'yashg' });
