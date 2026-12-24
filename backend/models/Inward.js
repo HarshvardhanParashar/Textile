@@ -20,7 +20,7 @@ const InwardSchema = new mongoose.Schema({
     wbEnds: { type: Number },
     wbReed: { type: Number },
     wbLength: { type: Number },
-    wbWeight: { type: Number, default: 0 },
+    wbWeight: { type: Number, default: 0 }, // kg per meter
     wbNetYarn: { type: Number, default: 0 },
     wbEpi: { type: Number },
     wbLoom: { type: String },

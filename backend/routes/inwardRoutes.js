@@ -75,7 +75,7 @@ router.get('/', async (req, res) => {
             if (item.type !== 'beam') return item.toObject();
             const totalLength = Number(item.wbLength || 0) || 0;
             const usedResult = await GreyRoll.aggregate([
-                { $match: { beam: item.id } },
+                { $match: { beam: item.id, outletId: item.outletId || null } },
                 { $group: { _id: null, usedMeters: { $sum: { $ifNull: ['$meters', 0] } } } }
             ]);
             const usedMeters = Number(usedResult[0]?.usedMeters || 0) || 0;

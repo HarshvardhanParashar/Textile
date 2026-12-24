@@ -5,6 +5,7 @@ import { setupInwardHandlers, renderInwardTable } from './modules/inward.js';
 import { setupGreyHandlers, renderGreyTable } from './modules/greyRoll.js';
 import { setupChallanHandlers, renderChallanInterface } from './modules/challan.js';
 import { setupSpareHandlers, renderSparesTable } from './modules/spares.js';
+import { renderMachineQualityPage, setupMachineQualityHandlers } from './modules/machineQuality.js';
 import {
     ensureUsersSeeded,
     loginUser,
@@ -20,10 +21,10 @@ const appShell = () => document.getElementById('appShell');
 const loginScreen = () => document.getElementById('loginScreen');
 let currentPage = 'dashboard';
 
-async function loadOutlets() {
+async function loadOutlets(throwOnError = false) {
     const outletSelect = document.getElementById('activeOutletSelect');
     const outletRows = document.getElementById('outletTableBody');
-    if (!outletSelect && !outletRows) return;
+    if (!outletSelect && !outletRows) return true;
 
     try {
         const outlets = await sendRequest('outlets');
@@ -50,9 +51,12 @@ async function loadOutlets() {
                 `).join('')
                 : '<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:12px">No outlets created yet.</td></tr>';
         }
+        return true;
     } catch (error) {
         console.error('Unable to load outlets:', error);
         if (outletSelect) outletSelect.innerHTML = '<option value="">All outlets</option>';
+        if (throwOnError) throw error;
+        return false;
     }
 }
 
@@ -66,6 +70,7 @@ window.showPage = async function showPage(page) {
     });
 
     if (page === 'dashboard') await renderDashboard();
+    if (page === 'machine-quality') await renderMachineQualityPage();
     if (page === 'inward') await renderInwardTable();
     if (page === 'grey') await renderGreyTable();
     if (page === 'ready') await renderReadyToSellPage();
@@ -85,6 +90,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupReadyHandlers();
     setupChallanHandlers();
     setupSpareHandlers();
+    setupMachineQualityHandlers();
 
     document.getElementById('activeOutletSelect')?.addEventListener('change', async (event) => {
         const selectedValue = event.target.value;
@@ -93,10 +99,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         await window.showPage(currentPage || 'dashboard');
     });
 
-    document.getElementById('createOutletBtn')?.addEventListener('click', async () => {
+    document.getElementById('outletForm')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
         const nameInput = document.getElementById('newOutletName');
         const locationInput = document.getElementById('newOutletLocation');
         const codeInput = document.getElementById('newOutletCode');
+        const submitButton = document.getElementById('createOutletBtn');
 
         const name = nameInput?.value.trim();
         if (!name) {
@@ -104,20 +112,32 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
 
-        const outlet = await sendRequest('outlets', 'POST', {
-            name,
-            location: locationInput?.value.trim() || '',
-            code: codeInput?.value.trim() || ''
-        });
+        submitButton.disabled = true;
+        let firmCreated = false;
+        try {
+            const outlet = await sendRequest('outlets', 'POST', {
+                name,
+                location: locationInput?.value.trim() || '',
+                code: codeInput?.value.trim() || ''
+            });
+            firmCreated = true;
 
-        setActiveOutletId(outlet._id);
-        if (nameInput) nameInput.value = '';
-        if (locationInput) locationInput.value = '';
-        if (codeInput) codeInput.value = '';
+            setActiveOutletId(outlet._id);
+            if (nameInput) nameInput.value = '';
+            if (locationInput) locationInput.value = '';
+            if (codeInput) codeInput.value = '';
 
-        await loadOutlets();
-        await window.showPage(currentPage || 'dashboard');
-        showToast(`Outlet ${outlet.name} selected.`);
+            await loadOutlets(true);
+            await window.showPage(currentPage || 'dashboard');
+            showToast(`Firm ${outlet.name} added and selected.`);
+        } catch (error) {
+            console.error('Unable to add firm:', error);
+            showToast(firmCreated
+                ? `Firm added, but the page could not refresh: ${error.message || 'Please reload.'}`
+                : error.message || 'Unable to add firm.');
+        } finally {
+            submitButton.disabled = false;
+        }
     });
 
     await loadOutlets();

@@ -54,8 +54,29 @@ const calculateBeamUsage = async (beamRecord) => {
 // 📋 GET: Fetch all Grey Rolls
 router.get('/', async (req, res) => {
     try {
-        const rolls = await GreyRoll.find(getOutletFilter(req)).sort({ createdAt: -1 });
-        res.json(rolls);
+        const outletFilter = getOutletFilter(req);
+        const [rolls, beams] = await Promise.all([
+            GreyRoll.find(outletFilter).sort({ createdAt: -1 }),
+            Inward.find({ type: 'beam', ...outletFilter }).select('id wbLoom wbWeight outletId')
+        ]);
+        const beamWeights = new Map();
+        beams.forEach(beam => {
+            const outletId = beam.outletId ? String(beam.outletId) : '';
+            [beam.id, beam.wbLoom].forEach(value => {
+                const normalized = normalizeLookupValue(value);
+                if (normalized) beamWeights.set(`${outletId}:${normalized}`, Number(beam.wbWeight) || 0);
+            });
+        });
+
+        res.json(rolls.map(roll => {
+            const value = roll.toObject();
+            const outletId = value.outletId ? String(value.outletId) : '';
+            const normalizedBeam = normalizeLookupValue(value.beam);
+            return {
+                ...value,
+                beamWeightPerMeter: beamWeights.get(`${outletId}:${normalizedBeam}`) ?? null
+            };
+        }));
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

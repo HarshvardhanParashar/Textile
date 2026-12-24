@@ -52,6 +52,7 @@
 
         <nav id="mainNav">
             <button class="nav-btn active" data-page="dashboard">📊 Dashboard</button>
+            <button class="nav-btn" data-page="machine-quality">On Machine Quality</button>
             <button class="nav-btn" data-page="inward">📥 Inward Stock</button>
             <button class="nav-btn" data-page="grey">🩶 Grey Roll Stock</button>
             <button class="nav-btn" data-page="ready">📦 Ready to Sell</button>
@@ -60,6 +61,27 @@
         </nav>
 
         <main>
+        <div class="page" id="page-machine-quality">
+          <div class="section-title">On Machine Quality</div>
+          <div class="section-sub">See each fabric construction running on a loom and its remaining meters</div>
+
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Current Loom Assignments</span>
+              <span id="machineQualityCount" class="status-badge s-in">0 machines</span>
+            </div>
+            <div class="filter-row" style="justify-content:flex-start; margin-bottom:16px;">
+              <select id="machineQualityConstructionFilter" aria-label="Filter by fabric construction">
+                <option value="">All constructions</option>
+              </select>
+              <input id="machineQualitySearch" type="search" placeholder="Search construction, loom, or beam..." aria-label="Search machine quality">
+            </div>
+            <div id="machineQualityTableBody" class="construction-groups">
+              <div class="machine-quality-empty">Loading machine assignments...</div>
+            </div>
+          </div>
+        </div>
+
         <!-- ======= DASHBOARD ======= -->
 <div class="page active" id="page-dashboard">
   <div class="section-title">Dashboard</div>
@@ -67,27 +89,29 @@
 
   <div class="card outlet-card hidden">
     <div class="card-header">
-      <span class="card-title">Factory Outlets</span>
+      <span class="card-title">Factory Firms</span>
     </div>
 
-    <div class="admin-form-grid">
-      <div class="form-group">
-        <label>Outlet Name</label>
-        <input id="newOutletName" type="text" placeholder="e.g. Factory-1">
+    <form id="outletForm">
+      <div class="admin-form-grid">
+        <div class="form-group">
+          <label for="newOutletName">Firm Name</label>
+          <input id="newOutletName" type="text" placeholder="e.g. Factory-1" required>
+        </div>
+        <div class="form-group">
+          <label for="newOutletLocation">Location</label>
+          <input id="newOutletLocation" type="text" placeholder="e.g. Jaipur">
+        </div>
+        <div class="form-group">
+          <label for="newOutletCode">Code</label>
+          <input id="newOutletCode" type="text" placeholder="e.g. F-01">
+        </div>
       </div>
-      <div class="form-group">
-        <label>Location</label>
-        <input id="newOutletLocation" type="text" placeholder="e.g. Jaipur">
-      </div>
-      <div class="form-group">
-        <label>Code</label>
-        <input id="newOutletCode" type="text" placeholder="e.g. F-01">
-      </div>
-    </div>
 
-    <div class="admin-actions">
-      <button id="createOutletBtn" class="btn btn-primary">Add Outlet</button>
-    </div>
+      <div class="admin-actions">
+        <button id="createOutletBtn" type="submit" class="btn btn-primary">Add Firm</button>
+      </div>
+    </form>
 
     <div class="table-wrap">
       <table>
@@ -286,7 +310,7 @@
           <div class="form-group"><label>Beam Length (m) *</label><input type="number" id="wb-length" placeholder="e.g. 500"></div>
 
           <!-- Row 3 -->
-          <div class="form-group"><label>Beam Weight (kg)</label><input type="number" id="wb-weight" placeholder="Total wt" step="0.1"></div>
+          <div class="form-group"><label>Per m Weight (kg/m)</label><input type="number" id="wb-weight" placeholder="e.g. 0.200" step="0.001" min="0"></div>
           <div class="form-group"><label>Net Yarn Wt (kg)</label><input type="number" id="wb-netyarn" placeholder="Yarn only" step="0.1"></div>
           <div class="form-group"><label>EPI</label><input type="number" id="wb-epi" placeholder="Ends per inch"></div>
           
@@ -378,7 +402,11 @@
         <div class="form-group"><label>Fabric Construction</label><input type="text" id="gr-construction" placeholder="e.g. 40x40 / 110x90"></div>
         <div class="form-group"><label>Width (inches) *</label><input type="number" id="gr-width" placeholder="e.g. 63, 72, 90"></div>
         <div class="form-group"><label>Length / Meters *</label><input type="number" id="gr-meters" placeholder="e.g. 120" step="0.1"></div>
-        <div class="form-group"><label>Weight (kg)</label><input type="number" id="gr-weight" placeholder="Roll weight" step="0.01"></div>
+        <div class="form-group">
+          <label>Weight (kg)</label>
+          <input type="number" id="gr-weight" placeholder="Roll weight" step="0.01" min="0">
+          <div id="gr-weight-check" class="weight-check" aria-live="polite"></div>
+        </div>
       </div>
     </div>
 

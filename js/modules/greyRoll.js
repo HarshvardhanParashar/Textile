@@ -297,6 +297,9 @@ let cachedLoomWastage = [];
 let editingRollNo = null; // Tracks whether we are adding (null) or editing (roll number string)
 let greyDatePage = 0;
 let wastageDatePage = 0;
+const WEIGHT_TOLERANCE_PER_METER = 0.015;
+let activeBeamId = '';
+let activeBeamWeightPerMeter = null;
 
 export function setupGreyHandlers() {
     // Visibility toggles for "Other" dropdown options
@@ -338,6 +341,9 @@ export function setupGreyHandlers() {
             if (loomField && (lookupBy === 'beam' || !loomField.value.trim())) {
                 loomField.value = record.wbLoom || normalizedLoom;
             }
+            activeBeamId = normalizeWeightBeamId(record.id || normalizedBeam);
+            activeBeamWeightPerMeter = Number(record.wbWeight) || 0;
+            updateGreyRollWeightCheck();
             const constructionField = document.getElementById('gr-construction');
             if (constructionField && !constructionField.value.trim() && (record.construction || record.fabricConstruction)) {
                 constructionField.value = record.construction || record.fabricConstruction;
@@ -353,6 +359,9 @@ export function setupGreyHandlers() {
             const usedLoom = loomField?.value || normalizedLoom || 'Loom';
             showToast(`✨ Inward details loaded for ${usedBeam} / ${usedLoom}! Remaining: ${remainingMeters} m`);
         } catch (err) {
+            activeBeamId = '';
+            activeBeamWeightPerMeter = null;
+            updateGreyRollWeightCheck();
             if (normalizedBeam) {
                 showToast(`⚠️ Beam #${normalizedBeam} not found in Inward Stock.`, 'error');
             } else if (normalizedLoom) {
@@ -362,15 +371,30 @@ export function setupGreyHandlers() {
     };
 
     const beamInput = document.getElementById('gr-beam');
+    beamInput?.addEventListener('input', () => {
+        if (normalizeWeightBeamId(beamInput.value) !== activeBeamId) {
+            activeBeamId = '';
+            activeBeamWeightPerMeter = null;
+        }
+        updateGreyRollWeightCheck();
+    });
     beamInput?.addEventListener('change', async (e) => {
         const beamNo = e.target.value.trim();
         await applyInwardAutoFill(beamNo, document.getElementById('gr-loom')?.value || '', 'beam');
     });
 
     const loomInput = document.getElementById('gr-loom');
+    loomInput?.addEventListener('input', () => {
+        activeBeamId = '';
+        activeBeamWeightPerMeter = null;
+        updateGreyRollWeightCheck();
+    });
     loomInput?.addEventListener('change', async (e) => {
         const loomNo = e.target.value.trim();
         await applyInwardAutoFill(document.getElementById('gr-beam')?.value || '', loomNo, 'loom');
+    });
+    ['gr-meters', 'gr-weight'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', updateGreyRollWeightCheck);
     });
 
     // Unified Add / Update Grey Roll Handler
@@ -390,6 +414,8 @@ export function setupGreyHandlers() {
         if (beamValue) {
             try {
                 const beamRecord = await sendRequest(`inward/beam/${encodeURIComponent(beamValue)}`);
+                activeBeamId = normalizeWeightBeamId(beamRecord.id || beamValue);
+                activeBeamWeightPerMeter = Number(beamRecord.wbWeight) || 0;
                 const remainingMeters = Number(beamRecord.remainingMeters ?? (Number(beamRecord.wbLength || 0) - Number(beamRecord.usedMeters || 0))) || 0;
                 if (remainingMeters <= 0) {
                     showToast(`⚠️ Beam ${beamValue} has no remaining meters left.`, 'error');
@@ -399,6 +425,7 @@ export function setupGreyHandlers() {
                     showToast(`⚠️ Beam ${beamValue} has only ${remainingMeters} m left. You cannot add ${mtrs} m.`, 'error');
                     return;
                 }
+                updateGreyRollWeightCheck();
             } catch (err) {
                 showToast(`⚠️ Beam ${beamValue} not found in inward stock.`, 'error');
                 return;
@@ -584,6 +611,17 @@ function renderGreyTableUI(rolls) {
     });
 
     tbody.innerHTML = filtered.map(r => {
+        const weightRange = getExpectedWeightRange(Number(r.meters), Number(r.beamWeightPerMeter));
+        const weightCheck = weightRange ? getWeightCheck(Number(r.weight) || 0, weightRange) : null;
+        const weightTitle = weightRange
+            ? `Expected ${formatWeight(weightRange.min)}-${formatWeight(weightRange.max)} kg`
+            : '';
+        const weightCell = weightCheck?.outOfRange
+            ? `<strong class="weight-out-of-range" title="${weightTitle}">${formatWeight(Number(r.weight) || 0)} kg</strong> <span class="weight-alert">${weightCheck.direction === 'below' ? 'Too low' : 'Too high'}</span>`
+            : weightRange
+                ? `<strong title="${weightTitle}">${formatWeight(Number(r.weight) || 0)} kg</strong>`
+                : (r.weight ? `${r.weight} kg` : '—');
+        const rowClass = weightCheck?.outOfRange ? ' class="weight-row-out-of-range"' : '';
         const actions = canManage ? `
             <div style="display:flex;gap:4px">
                 <button class="btn btn-outline btn-sm edit-grey-btn" data-no="${r.no}">✏️</button>
@@ -592,7 +630,7 @@ function renderGreyTableUI(rolls) {
         ` : '<span style="color: var(--muted); font-size:12px;">Read only</span>';
 
         return `
-            <tr>
+            <tr${rowClass}>
                 <td><strong style="font-family:var(--mono)">${r.no}</strong></td>
                 <td>${r.date || '—'}</td>
                 <td>${r.beam || '—'}</td>
@@ -600,7 +638,7 @@ function renderGreyTableUI(rolls) {
                 <td>${r.construction || '—'}</td>
                 <td>${r.width ? r.width + '"' : '—'}</td>
                 <td><strong>${r.meters}</strong> m</td>
-                <td>${r.weight ? r.weight + ' kg' : '—'}</td>
+                <td>${weightCell}</td>
                 <td><span class="q-badge q-${r.quality || 'Sell'}">${r.quality || 'Sell'}</span></td>
                 <td><span class="status-badge ${r.status === 'Ready' ? 's-ready' : r.status === 'Sold' ? 's-sold' : 's-in'}">${r.status}</span></td>
                 <td>${actions}</td>
@@ -670,6 +708,8 @@ function editGreyRoll(rollNo) {
     if (!roll) return;
 
     editingRollNo = rollNo;
+    activeBeamId = normalizeWeightBeamId(roll.beam);
+    activeBeamWeightPerMeter = Number(roll.beamWeightPerMeter) || 0;
 
     // Fill Form Inputs
     const rollNoInput = document.getElementById('gr-no');
@@ -686,6 +726,7 @@ function editGreyRoll(rollNo) {
     if (document.getElementById('gr-meters')) document.getElementById('gr-meters').value = roll.meters || '';
     if (document.getElementById('gr-weight')) document.getElementById('gr-weight').value = roll.weight || '';
     if (document.getElementById('gr-remarks')) document.getElementById('gr-remarks').value = roll.remarks || '';
+    updateGreyRollWeightCheck();
 
     setSelectOrCustom('gr-quality', roll.quality);
 
@@ -737,11 +778,21 @@ function setSelectOrCustom(id, value) {
 // Reset form and return to Add Mode
 function resetSingleForm() {
     editingRollNo = null;
+    activeBeamId = '';
+    activeBeamWeightPerMeter = null;
 
     ['gr-no', 'gr-beam', 'gr-loom', 'gr-construction', 'gr-width', 'gr-meters', 'gr-weight', 'gr-remarks'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
     });
+    const weightInput = document.getElementById('gr-weight');
+    weightInput?.classList.remove('weight-out-of-range');
+    weightInput?.removeAttribute('aria-invalid');
+    const weightCheck = document.getElementById('gr-weight-check');
+    if (weightCheck) {
+        weightCheck.textContent = '';
+        weightCheck.className = 'weight-check';
+    }
 
     const rollNoInput = document.getElementById('gr-no');
     if (rollNoInput) rollNoInput.disabled = false;
@@ -755,4 +806,77 @@ function resetSingleForm() {
 
     const cancelBtn = document.getElementById('btn-cancel-edit');
     if (cancelBtn) cancelBtn.remove();
+}
+
+function normalizeWeightBeamId(value) {
+    return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function getExpectedWeightRange(meters, perMeterWeight) {
+    if (!Number.isFinite(meters) || meters <= 0 || !Number.isFinite(perMeterWeight) || perMeterWeight <= 0) {
+        return null;
+    }
+    return {
+        min: Math.max(0, perMeterWeight - WEIGHT_TOLERANCE_PER_METER) * meters,
+        max: (perMeterWeight + WEIGHT_TOLERANCE_PER_METER) * meters
+    };
+}
+
+function getWeightCheck(weight, range) {
+    if (!Number.isFinite(weight)) return null;
+    if (weight < range.min) return { outOfRange: true, direction: 'below' };
+    if (weight > range.max) return { outOfRange: true, direction: 'above' };
+    return { outOfRange: false, direction: '' };
+}
+
+function formatWeight(weight) {
+    return weight.toFixed(2);
+}
+
+function updateGreyRollWeightCheck() {
+    const indicator = document.getElementById('gr-weight-check');
+    const weightInput = document.getElementById('gr-weight');
+    if (!indicator || !weightInput) return;
+
+    indicator.className = 'weight-check';
+    indicator.textContent = '';
+    weightInput.classList.remove('weight-out-of-range');
+    weightInput.removeAttribute('aria-invalid');
+
+    const beamId = normalizeWeightBeamId(document.getElementById('gr-beam')?.value);
+    if (!beamId) return;
+    if (beamId !== activeBeamId || activeBeamWeightPerMeter === null) {
+        indicator.textContent = 'Select a valid beam to check expected weight.';
+        return;
+    }
+    if (activeBeamWeightPerMeter <= 0) {
+        indicator.textContent = 'Set per m weight on the inward beam to enable checking.';
+        return;
+    }
+
+    const meters = Number(document.getElementById('gr-meters')?.value);
+    const range = getExpectedWeightRange(meters, activeBeamWeightPerMeter);
+    if (!range) {
+        indicator.textContent = 'Enter roll meters to calculate the expected weight.';
+        return;
+    }
+
+    const expected = `${formatWeight(range.min)}-${formatWeight(range.max)} kg`;
+    if (weightInput.value.trim() === '') {
+        indicator.textContent = `Expected weight: ${expected}`;
+        return;
+    }
+
+    const check = getWeightCheck(Number(weightInput.value), range);
+    if (check?.outOfRange) {
+        const direction = check.direction === 'below' ? 'below' : 'above';
+        indicator.classList.add('out-of-range');
+        indicator.textContent = `Weight is ${direction} range. Expected ${expected}.`;
+        weightInput.classList.add('weight-out-of-range');
+        weightInput.setAttribute('aria-invalid', 'true');
+        return;
+    }
+
+    indicator.classList.add('in-range');
+    indicator.textContent = `Within expected range: ${expected}`;
 }

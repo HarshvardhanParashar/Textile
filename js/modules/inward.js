@@ -370,7 +370,7 @@ function renderInwardTableUI(records) {
             const remainingMeters = Number(r.remainingMeters ?? (Number(r.wbLength || 0) - usedMeters)) || 0;
             const specifications = r.type === 'yarn'
                 ? `Weight: ${r.yrWeight || 0} kg`
-                : `Ends: ${r.wbEnds || 0} | Loom: ${r.wbLoom || '—'} | Remaining: ${remainingMeters} m`;
+                : `Ends: ${r.wbEnds || 0} | Loom: ${r.wbLoom || '—'} | Per m weight: ${Number(r.wbWeight || 0).toFixed(3)} kg/m | Remaining: ${remainingMeters} m`;
             const metrics = r.type === 'yarn'
                 ? `${r.yrQty || 1} Rolls`
                 : `${r.wbLength || 0} m / ${remainingMeters} left`;
