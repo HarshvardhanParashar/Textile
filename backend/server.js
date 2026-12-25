@@ -106,6 +106,28 @@ async function mergeDuplicateSpareParts() {
         const mergedStockAdditions = items.flatMap(item => item.stockAdditions || []);
         const firstSupplier = items.find(item => item.supplier && String(item.supplier).trim())?.supplier || '';
         const minStock = Math.min(...items.map(item => Number(item.minStock || 0)));
+        const costSamples = items.flatMap(item => {
+            const additions = item.stockAdditions || [];
+            const knownCosts = additions
+                .map(addition => addition.unitCost)
+                .filter(cost => cost !== null && cost !== undefined && Number.isFinite(Number(cost)))
+                .map(Number);
+            const legacyCount = additions.filter(addition => addition.unitCost === undefined).length;
+            const fallbackCost = item.cost !== null && item.cost !== undefined && Number.isFinite(Number(item.cost))
+                ? Number(item.cost)
+                : null;
+            const knownCostTotal = knownCosts.reduce((sum, cost) => sum + cost, 0);
+            const legacyCost = legacyCount && fallbackCost !== null
+                ? (fallbackCost * (knownCosts.length + legacyCount) - knownCostTotal) / legacyCount
+                : fallbackCost;
+            const legacyCosts = legacyCost === null
+                ? []
+                : Array(legacyCount || (additions.length ? 0 : 1)).fill(legacyCost);
+            return [...knownCosts, ...legacyCosts];
+        });
+        const mergedCost = costSamples.length
+            ? costSamples.reduce((sum, cost) => sum + cost, 0) / costSamples.length
+            : null;
         const earliestDate = new Date(Math.min(...items.map(item => new Date(item.dateAdded || item.createdAt || Date.now).getTime())));
         const mergedRemarks = items
             .map(item => item.remarks)
@@ -124,7 +146,7 @@ async function mergeDuplicateSpareParts() {
                     quantity: mergedQuantity,
                     code: '',
                     machineType: '',
-                    cost: 0,
+                    cost: mergedCost,
                     supplier: firstSupplier,
                     unit: primary.unit || 'Pcs',
                     minStock,

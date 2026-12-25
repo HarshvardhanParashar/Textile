@@ -676,16 +676,13 @@
 
   <!-- 1. ADD SPARE PART CARD -->
   <div class="card" style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:20px; margin-bottom:20px;">
-    <div style="font-size:16px; font-weight:700; border-bottom:1px solid #f1f5f9; padding-bottom:10px; margin-bottom:16px;">Add Spare Part</div>
+    <div id="spare-form-title" style="font-size:16px; font-weight:700; border-bottom:1px solid #f1f5f9; padding-bottom:10px; margin-bottom:16px;">Add Spare Part</div>
     
     <div class="spare-form-grid" style="margin-bottom:14px;">
-      <div style="display:flex; flex-direction:column; gap:4px;">
+      <div style="display:flex; flex-direction:column; gap:4px; position:relative;">
         <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">PART NAME *</label>
         <input type="text" id="sp-name" placeholder="e.g. Shuttle, Needle, Belt" style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; outline:none;">
-      </div>
-      <div style="display:flex; flex-direction:column; gap:4px;">
-        <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">PART CODE / SKU</label>
-        <input type="text" id="sp-code" placeholder="e.g. SP-001" style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; outline:none;">
+        <div id="sp-name-dropdown" style="display:none; position:absolute; top:calc(100% + 6px); left:0; right:0; max-height:220px; overflow-y:auto; background:#fff; border:1px solid #e2e8f0; border-radius:8px; box-shadow:0 10px 24px rgba(15,23,42,0.12); z-index:1000;"></div>
       </div>
       <div style="display:flex; flex-direction:column; gap:4px;">
         <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">MACHINE TYPE</label>
@@ -703,7 +700,7 @@
         </select>
       </div>
       <div style="display:flex; flex-direction:column; gap:4px;">
-        <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">QUANTITY *</label>
+        <label id="sp-qty-label" style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">QUANTITY *</label>
         <input type="number" id="sp-qty" placeholder="e.g. 10" style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; outline:none;">
       </div>
       <div style="display:flex; flex-direction:column; gap:4px;">
@@ -741,6 +738,9 @@
     </div>
     <button class="btn btn-purple" id="btn-add-spare" style="background:#7c3aed; color:#fff; border:none; padding:8px 16px; border-radius:6px; font-weight:600; font-size:13px; cursor:pointer;">
       🔧 Add Spare Part
+    </button>
+    <button class="btn btn-outline" id="btn-cancel-edit-spare" type="button" style="display:none; padding:8px 16px; border-radius:6px; font-weight:600; font-size:13px; cursor:pointer;">
+      Cancel Edit
     </button>
   </div>
 
@@ -821,6 +821,7 @@
             <th class="super-admin-only hidden" style="padding:10px;">Added This Month</th>
             <th style="padding:10px;">Total Issued</th>
             <th style="padding:10px;">Unit</th>
+            <th style="padding:10px;">Avg Unit Cost</th>
             <th style="padding:10px;">Supplier</th>
             <th style="padding:10px;">Status</th>
             <th style="padding:10px;">Actions</th>
@@ -869,13 +870,14 @@
             <th style="padding:10px;">Machine No</th>
             <th style="padding:10px;">Qty Issued</th>
             <th style="padding:10px;">Unit</th>
+            <th style="padding:10px;">Avg Cost / Unit</th>
             <th style="padding:10px;">Issued To</th>
             <th style="padding:10px;">Remarks</th>
             <th style="padding:10px;">Del</th>
           </tr>
         </thead>
         <tbody id="issue-body">
-          <tr><td colspan="8" style="text-align:center; color:#94a3b8; padding:22px;">No spare parts issued yet</td></tr>
+          <tr><td colspan="9" style="text-align:center; color:#94a3b8; padding:22px;">No spare parts issued yet</td></tr>
         </tbody>
       </table>
     </div>
@@ -884,19 +886,15 @@
 
   <!-- 5. MACHINE WISE SUMMARY -->
   <div class="card" style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:20px;">
-    <div style="font-size:16px; font-weight:700; margin-bottom:14px;">📊 Total Spares Issued — Machine Wise Summary</div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+      <div style="font-size:16px; font-weight:700;">📊 Total Spares Issued — Machine Wise Summary</div>
+      <button type="button" id="btn-print-spare-matrix" class="btn btn-outline btn-sm">🖨️ Print</button>
+    </div>
     <div class="table-wrap" style="overflow-x:auto;">
       <table style="width:100%; border-collapse:collapse; font-size:13px;">
-        <thead>
-          <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left; color:#64748b; font-size:11px; text-transform:uppercase;">
-            <th style="padding:10px;">Machine No</th>
-            <th style="padding:10px;">Total Issues</th>
-            <th style="padding:10px;">Parts Breakdown</th>
-            <th style="padding:10px;">Total Qty Issued</th>
-          </tr>
-        </thead>
+        <thead id="machine-summary-head"></thead>
         <tbody id="machine-summary-body">
-          <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:22px;">No issuance data yet</td></tr>
+          <tr><td colspan="3" style="text-align:center; color:#94a3b8; padding:22px;">No issuance data yet</td></tr>
         </tbody>
       </table>
     </div>

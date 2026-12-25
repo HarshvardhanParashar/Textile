@@ -5,12 +5,14 @@ const IssuanceSchema = new mongoose.Schema({
   qtyIssued: { type: Number, required: true },
   dateIssued: { type: Date, default: Date.now },
   issuedTo: { type: String, default: '' },
-  remarks: { type: String, default: '' }
+  remarks: { type: String, default: '' },
+  unitCost: { type: Number, default: null }
 });
 
 const StockAdditionSchema = new mongoose.Schema({
   quantity: { type: Number, required: true },
-  dateAdded: { type: Date, default: Date.now }
+  dateAdded: { type: Date, default: Date.now },
+  unitCost: { type: Number }
 }, { _id: false });
 
 const SparePartSchema = new mongoose.Schema({
@@ -21,7 +23,7 @@ const SparePartSchema = new mongoose.Schema({
   quantity: { type: Number, required: true, default: 0 },
   unit: { type: String, default: 'Pcs' },
   supplier: { type: String, default: '' },
-  cost: { type: Number, default: 0 },
+  cost: { type: Number, default: null },
   minStock: { type: Number, default: 0 },
   dateAdded: { type: Date, default: Date.now },
   remarks: { type: String, default: '' },

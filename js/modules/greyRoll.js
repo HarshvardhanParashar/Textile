@@ -297,7 +297,7 @@ let cachedLoomWastage = [];
 let editingRollNo = null; // Tracks whether we are adding (null) or editing (roll number string)
 let greyDatePage = 0;
 let wastageDatePage = 0;
-const WEIGHT_TOLERANCE_PER_METER = 0.015;
+const WEIGHT_TOLERANCE_PERCENT = 0.05;
 let activeBeamId = '';
 let activeBeamWeightPerMeter = null;
 
@@ -817,8 +817,8 @@ function getExpectedWeightRange(meters, perMeterWeight) {
         return null;
     }
     return {
-        min: Math.max(0, perMeterWeight - WEIGHT_TOLERANCE_PER_METER) * meters,
-        max: (perMeterWeight + WEIGHT_TOLERANCE_PER_METER) * meters
+        min: perMeterWeight * (1 - WEIGHT_TOLERANCE_PERCENT) * meters,
+        max: perMeterWeight * (1 + WEIGHT_TOLERANCE_PERCENT) * meters
     };
 }
 
