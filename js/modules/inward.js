@@ -1,5 +1,6 @@
 import { sendRequest, showToast, getActiveOutletId } from '../api.js';
 import { isSuperAdmin } from '../auth.js';
+import { bindRecommendationInput, countRecommendations } from '../recommendations.js';
 
 let editingId = null;
 let cachedRecords = [];
@@ -7,6 +8,7 @@ let cachedGreyRolls = [];
 let cachedLoomRange = null;
 let selectedLoom = null;
 let inwardDatePage = 0;
+let constructionRecommendations = [];
 
 export function setupInwardHandlers() {
     const form = document.getElementById('inwardForm');
@@ -32,6 +34,7 @@ export function setupInwardHandlers() {
 
     const wbSelect = document.getElementById('wb-yarntype');
     const wbCustomInput = document.getElementById('wb-type-custom');
+    bindRecommendationInput('wb-construction', 'wb-construction-recommendations', () => constructionRecommendations);
     wbSelect?.addEventListener('change', (e) => {
         wbCustomInput.style.display = e.target.value === 'Other' ? 'block' : 'none';
     });
@@ -147,7 +150,7 @@ export async function renderInwardTable() {
     try {
         cachedRecords = await sendRequest('inward') || [];
         cachedGreyRolls = await sendRequest('greyrolls').catch(() => []);
-        setDatalistValues('wb-construction-recommendations', cachedRecords.map(record => record.construction));
+        constructionRecommendations = countRecommendations(cachedRecords.map(record => record.construction));
         await loadLoomRange();
         renderInwardTableUI(cachedRecords);
         renderLoomBoard();
@@ -185,17 +188,6 @@ function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[character]);
-}
-
-function setDatalistValues(listId, values) {
-    const datalist = document.getElementById(listId);
-    if (!datalist) return;
-    const uniqueValues = [...new Set(values.map(value => String(value || '').trim()).filter(Boolean))];
-    datalist.replaceChildren(...uniqueValues.map(value => {
-        const option = document.createElement('option');
-        option.value = value;
-        return option;
-    }));
 }
 
 function renderLoomBoard() {

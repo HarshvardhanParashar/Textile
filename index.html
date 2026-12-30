@@ -276,7 +276,13 @@
           
           <!-- Row 4 -->
           <div class="form-group"><label>Loom / Machine No *</label><input type="text" id="wb-loom" placeholder="e.g. Loom-3, Machine-A"></div>
-          <div class="form-group"><label>Fabric Construction</label><input type="text" id="wb-construction" list="wb-construction-recommendations" placeholder="e.g. 20*20*60*54"><datalist id="wb-construction-recommendations"></datalist></div>
+          <div class="form-group">
+            <label>Fabric Construction</label>
+            <div class="challan-recommendation-field">
+              <input type="text" id="wb-construction" placeholder="e.g. 20*20*60*54" autocomplete="off" aria-autocomplete="list" aria-controls="wb-construction-recommendations" aria-expanded="false">
+              <div id="wb-construction-recommendations" class="challan-recommendation-dropdown" role="listbox" aria-label="Fabric construction recommendations"></div>
+            </div>
+          </div>
           <div class="form-group"><label>Lot / Batch No</label><input type="text" id="wb-lot" placeholder="Lot or batch number"></div>
           
           <!-- Row 5 -->
