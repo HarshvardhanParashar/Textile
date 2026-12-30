@@ -70,7 +70,7 @@ const matchesLookupValue = (storedValue, lookupValue) => {
 // 📋 GET: Fetch all Inward entries
 router.get('/', async (req, res) => {
     try {
-        const items = await Inward.find(getOutletFilter(req)).sort({ createdAt: -1 });
+        const items = await Inward.find({ type: 'beam', ...getOutletFilter(req) }).sort({ createdAt: -1 });
         const enriched = await Promise.all(items.map(async (item) => {
             if (item.type !== 'beam') return item.toObject();
             const totalLength = Number(item.wbLength || 0) || 0;

@@ -30,14 +30,15 @@ async function loadOutlets(throwOnError = false) {
         const outlets = await sendRequest('outlets');
         if (outletSelect) {
             let activeOutletId = getActiveOutletId();
-            if (!activeOutletId && outlets.length) {
-                activeOutletId = outlets[0]._id;
+            if (!outlets.some(outlet => outlet._id === activeOutletId)) {
+                activeOutletId = outlets[0]?._id || '';
                 setActiveOutletId(activeOutletId);
             }
-            outletSelect.innerHTML = '<option value="">All outlets</option>' + outlets.map((outlet) => `
+            outletSelect.innerHTML = outlets.length ? outlets.map((outlet) => `
                 <option value="${outlet._id}" ${outlet._id === activeOutletId ? 'selected' : ''}>${outlet.name}${outlet.location ? ` — ${outlet.location}` : ''}</option>
-            `).join('');
-            outletSelect.value = activeOutletId || '';
+            `).join('') : '<option value="" disabled selected>No outlets available</option>';
+            outletSelect.disabled = outlets.length === 0;
+            if (activeOutletId) outletSelect.value = activeOutletId;
         }
 
         if (outletRows) {
@@ -54,7 +55,10 @@ async function loadOutlets(throwOnError = false) {
         return true;
     } catch (error) {
         console.error('Unable to load outlets:', error);
-        if (outletSelect) outletSelect.innerHTML = '<option value="">All outlets</option>';
+        if (outletSelect) {
+            outletSelect.innerHTML = '<option value="" disabled selected>Unable to load outlets</option>';
+            outletSelect.disabled = true;
+        }
         if (throwOnError) throw error;
         return false;
     }

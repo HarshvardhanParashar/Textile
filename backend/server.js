@@ -105,7 +105,6 @@ async function mergeDuplicateSpareParts() {
         const mergedIssuances = items.flatMap(item => item.issuances || []);
         const mergedStockAdditions = items.flatMap(item => item.stockAdditions || []);
         const firstSupplier = items.find(item => item.supplier && String(item.supplier).trim())?.supplier || '';
-        const minStock = Math.min(...items.map(item => Number(item.minStock || 0)));
         const costSamples = items.flatMap(item => {
             const additions = item.stockAdditions || [];
             const knownCosts = additions
@@ -145,11 +144,9 @@ async function mergeDuplicateSpareParts() {
                     name: String(primary.name || '').trim(),
                     quantity: mergedQuantity,
                     code: '',
-                    machineType: '',
                     cost: mergedCost,
                     supplier: firstSupplier,
                     unit: primary.unit || 'Pcs',
-                    minStock,
                     dateAdded: earliestDate,
                     remarks: mergedRemarks,
                     stockAdditions: mergedStockAdditions,

@@ -10,7 +10,6 @@ export async function renderDashboard() {
         ]);
 
         // Stats calculations
-        const totalYarnRolls = inward.filter(item => item.type === 'yarn').length;
         const totalWarpBeams = inward.filter(item => item.type === 'beam').length;
         const stockGreyRolls = greyRolls.filter(roll => roll.quality !== 'Defective');
         const activeGreyRolls = stockGreyRolls.filter(roll => roll.status !== 'Sold').length;
@@ -19,7 +18,6 @@ export async function renderDashboard() {
         const totalChallans = challans.length;
 
         // Populate Counter DOM nodes
-        if (document.getElementById('stat-yarn')) document.getElementById('stat-yarn').textContent = totalYarnRolls;
         if (document.getElementById('stat-beam')) document.getElementById('stat-beam').textContent = totalWarpBeams;
         if (document.getElementById('stat-grey')) document.getElementById('stat-grey').textContent = activeGreyRolls;
         if (document.getElementById('stat-ready')) document.getElementById('stat-ready').textContent = readyToSell;
@@ -34,7 +32,7 @@ export async function renderDashboard() {
                 ? recentInward.map(r => `
                     <tr>
                         <td><strong style="font-family:var(--mono)">${r.id}</strong></td>
-                        <td><span class="type-tag ${r.type}">${r.type === 'yarn' ? '🧶 Yarn' : '🪡 Beam'}</span></td>
+                        <td><span class="type-tag beam">🪡 Beam</span></td>
                         <td>${r.yrType || 'Standard'}</td>
                         <td><span class="status-badge s-in">${r.status}</span></td>
                     </tr>

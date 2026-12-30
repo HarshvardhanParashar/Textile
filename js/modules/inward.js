@@ -1,7 +1,6 @@
 import { sendRequest, showToast, getActiveOutletId } from '../api.js';
 import { isSuperAdmin } from '../auth.js';
 
-let activeType = 'yarn';
 let editingId = null;
 let cachedRecords = [];
 let cachedGreyRolls = [];
@@ -31,42 +30,18 @@ export function setupInwardHandlers() {
         }
     });
 
-    // Interactive Dropdown Visibility Toggles
-    const yrSelect = document.getElementById('yr-type');
-    const yrCustomInput = document.getElementById('yr-type-custom');
-    yrSelect?.addEventListener('change', (e) => {
-        yrCustomInput.style.display = e.target.value === 'Other' ? 'block' : 'none';
-    });
-
     const wbSelect = document.getElementById('wb-yarntype');
     const wbCustomInput = document.getElementById('wb-type-custom');
     wbSelect?.addEventListener('change', (e) => {
         wbCustomInput.style.display = e.target.value === 'Other' ? 'block' : 'none';
     });
 
-    // Form Section Layout Alternation
-    document.querySelectorAll('.type-toggle .type-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            activeType = e.target.dataset.type;
-            document.querySelectorAll('.type-toggle .type-btn').forEach(b => b.classList.remove('active'));
-            e.target.classList.add('active');
-            document.getElementById('yarnFields').style.display = activeType === 'yarn' ? 'grid' : 'none';
-            document.getElementById('beamFields').style.display = activeType === 'beam' ? 'grid' : 'none';
-        });
-    });
-
     // Form Submit Handler (CREATE and UPDATE)
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
-        let verifiedYarnType = '';
-        if (activeType === 'yarn') {
-            verifiedYarnType = yrSelect.value === 'Other' ? yrCustomInput.value.trim() : yrSelect.value;
-        } else {
-            verifiedYarnType = wbSelect.value === 'Other' ? wbCustomInput.value.trim() : wbSelect.value;
-        }
-
-        const primaryId = activeType === 'yarn' ? document.getElementById('in-id').value.trim() : document.getElementById('wb-beamno').value.trim();
+        const verifiedYarnType = wbSelect.value === 'Other' ? wbCustomInput.value.trim() : wbSelect.value;
+        const primaryId = document.getElementById('wb-beamno').value.trim();
         if (!primaryId || !verifiedYarnType) {
             showToast('⚠️ Please fulfill all mandatory marked fields.');
             return;
@@ -74,28 +49,21 @@ export function setupInwardHandlers() {
 
         const payload = {
             id: primaryId,
-            type: activeType,
+            type: 'beam',
             status: 'In Stock',
             yrType: verifiedYarnType,
-            
-            date: activeType === 'yarn' ? document.getElementById('in-date').value : document.getElementById('wb-date').value,
-            lot: activeType === 'yarn' ? document.getElementById('in-lot').value.trim() : document.getElementById('wb-lot').value.trim(),
-            remarks: activeType === 'yarn' ? document.getElementById('yr-remarks').value.trim() : document.getElementById('wb-remarks').value.trim(),
-            
-            yrCount: activeType === 'yarn' ? document.getElementById('yr-count').value.trim() : document.getElementById('wb-count').value.trim(),
-            yrPly: activeType === 'yarn' ? document.getElementById('yr-ply').value : undefined,
-            yrColor: activeType === 'yarn' ? document.getElementById('yr-color').value.trim() : undefined,
-            yrWeight: activeType === 'yarn' ? (parseFloat(document.getElementById('yr-weight').value) || 0) : undefined,
-            yrQty: activeType === 'yarn' ? (parseInt(document.getElementById('yr-qty').value) || 1) : 1,
-
-            wbEnds: activeType === 'beam' ? (parseInt(document.getElementById('wb-ends').value) || 0) : undefined,
-            wbReed: activeType === 'beam' ? (parseInt(document.getElementById('wb-reed').value) || 0) : undefined,
-            wbLength: activeType === 'beam' ? (parseFloat(document.getElementById('wb-length').value) || 0) : undefined,
-            wbWeight: activeType === 'beam' ? (parseFloat(document.getElementById('wb-weight').value) || 0) : undefined,
-            wbNetYarn: activeType === 'beam' ? (parseFloat(document.getElementById('wb-netyarn').value) || 0) : undefined,
-            wbEpi: activeType === 'beam' ? (parseInt(document.getElementById('wb-epi').value) || 0) : undefined,
-            wbLoom: activeType === 'beam' ? document.getElementById('wb-loom').value.trim() : undefined,
-            construction: activeType === 'beam' ? document.getElementById('wb-construction').value.trim() : undefined
+            date: document.getElementById('wb-date').value,
+            lot: document.getElementById('wb-lot').value.trim(),
+            remarks: document.getElementById('wb-remarks').value.trim(),
+            yrCount: document.getElementById('wb-count').value.trim(),
+            wbEnds: parseInt(document.getElementById('wb-ends').value) || 0,
+            wbReed: parseInt(document.getElementById('wb-reed').value) || 0,
+            wbLength: parseFloat(document.getElementById('wb-length').value) || 0,
+            wbWeight: parseFloat(document.getElementById('wb-weight').value) || 0,
+            wbNetYarn: parseFloat(document.getElementById('wb-netyarn').value) || 0,
+            wbEpi: parseInt(document.getElementById('wb-epi').value) || 0,
+            wbLoom: document.getElementById('wb-loom').value.trim(),
+            construction: document.getElementById('wb-construction').value.trim()
         };
 
         try {
@@ -117,65 +85,35 @@ export function setupInwardHandlers() {
 
 function populateFormForEdit(record) {
     editingId = record.id;
-    activeType = record.type;
-
-    document.querySelectorAll('.type-toggle .type-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.type === activeType);
-    });
-    document.getElementById('yarnFields').style.display = activeType === 'yarn' ? 'grid' : 'none';
-    document.getElementById('beamFields').style.display = activeType === 'beam' ? 'grid' : 'none';
 
     const knownYarnTypes = ['Cotton', 'Non-Dyeing', 'Roto'];
 
-    if (activeType === 'yarn') {
-        document.getElementById('in-id').value = record.id || '';
-        document.getElementById('in-date').value = record.date || '';
-        document.getElementById('in-lot').value = record.lot || '';
-        document.getElementById('yr-count').value = record.yrCount || '';
-        document.getElementById('yr-ply').value = record.yrPly || '1';
-        document.getElementById('yr-color').value = record.yrColor || '';
-        document.getElementById('yr-weight').value = record.yrWeight || '';
-        document.getElementById('yr-qty').value = record.yrQty || 1;
-        document.getElementById('yr-remarks').value = record.remarks || '';
+    document.getElementById('wb-beamno').value = record.id || '';
+    document.getElementById('wb-date').value = record.date || '';
+    document.getElementById('wb-count').value = record.yrCount || '';
+    document.getElementById('wb-ends').value = record.wbEnds || '';
+    document.getElementById('wb-reed').value = record.wbReed || '';
+    document.getElementById('wb-length').value = record.wbLength || '';
+    document.getElementById('wb-weight').value = record.wbWeight || '';
+    document.getElementById('wb-netyarn').value = record.wbNetYarn || '';
+    document.getElementById('wb-epi').value = record.wbEpi || '';
+    document.getElementById('wb-loom').value = record.wbLoom || '';
+    document.getElementById('wb-construction').value = record.construction || '';
+    document.getElementById('wb-lot').value = record.lot || '';
+    document.getElementById('wb-remarks').value = record.remarks || '';
+    if (typeof record.remainingMeters !== 'undefined') {
+        document.getElementById('wb-length').value = record.wbLength || record.remainingMeters || '';
+    }
 
-        const yrSelect = document.getElementById('yr-type');
-        const yrCustomInput = document.getElementById('yr-type-custom');
-        if (knownYarnTypes.includes(record.yrType)) {
-            yrSelect.value = record.yrType;
-            yrCustomInput.style.display = 'none';
-        } else {
-            yrSelect.value = 'Other';
-            yrCustomInput.value = record.yrType || '';
-            yrCustomInput.style.display = 'block';
-        }
+    const wbSelect = document.getElementById('wb-yarntype');
+    const wbCustomInput = document.getElementById('wb-type-custom');
+    if (knownYarnTypes.includes(record.yrType)) {
+        wbSelect.value = record.yrType;
+        wbCustomInput.style.display = 'none';
     } else {
-        document.getElementById('wb-beamno').value = record.id || '';
-        document.getElementById('wb-date').value = record.date || '';
-        document.getElementById('wb-count').value = record.yrCount || '';
-        document.getElementById('wb-ends').value = record.wbEnds || '';
-        document.getElementById('wb-reed').value = record.wbReed || '';
-        document.getElementById('wb-length').value = record.wbLength || '';
-        document.getElementById('wb-weight').value = record.wbWeight || '';
-        document.getElementById('wb-netyarn').value = record.wbNetYarn || '';
-        document.getElementById('wb-epi').value = record.wbEpi || '';
-        document.getElementById('wb-loom').value = record.wbLoom || '';
-        document.getElementById('wb-construction').value = record.construction || '';
-        document.getElementById('wb-lot').value = record.lot || '';
-        document.getElementById('wb-remarks').value = record.remarks || '';
-        if (typeof record.remainingMeters !== 'undefined') {
-            document.getElementById('wb-length').value = record.wbLength || record.remainingMeters || '';
-        }
-
-        const wbSelect = document.getElementById('wb-yarntype');
-        const wbCustomInput = document.getElementById('wb-type-custom');
-        if (knownYarnTypes.includes(record.yrType)) {
-            wbSelect.value = record.yrType;
-            wbCustomInput.style.display = 'none';
-        } else {
-            wbSelect.value = 'Other';
-            wbCustomInput.value = record.yrType || '';
-            wbCustomInput.style.display = 'block';
-        }
+        wbSelect.value = 'Other';
+        wbCustomInput.value = record.yrType || '';
+        wbCustomInput.style.display = 'block';
     }
 
     const submitBtn = document.querySelector('#inwardForm button[type="submit"]');
@@ -192,7 +130,6 @@ function resetFormState(form) {
     editingId = null;
     form.reset();
 
-    document.getElementById('yr-type-custom').style.display = 'none';
     document.getElementById('wb-type-custom').style.display = 'none';
 
     const submitBtn = document.querySelector('#inwardForm button[type="submit"]');
@@ -210,6 +147,7 @@ export async function renderInwardTable() {
     try {
         cachedRecords = await sendRequest('inward') || [];
         cachedGreyRolls = await sendRequest('greyrolls').catch(() => []);
+        setDatalistValues('wb-construction-recommendations', cachedRecords.map(record => record.construction));
         await loadLoomRange();
         renderInwardTableUI(cachedRecords);
         renderLoomBoard();
@@ -247,6 +185,17 @@ function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[character]);
+}
+
+function setDatalistValues(listId, values) {
+    const datalist = document.getElementById(listId);
+    if (!datalist) return;
+    const uniqueValues = [...new Set(values.map(value => String(value || '').trim()).filter(Boolean))];
+    datalist.replaceChildren(...uniqueValues.map(value => {
+        const option = document.createElement('option');
+        option.value = value;
+        return option;
+    }));
 }
 
 function renderLoomBoard() {
@@ -350,7 +299,6 @@ function renderInwardTableUI(records) {
     if (!tbody) return;
 
     const canManage = true;
-    const filterType = document.getElementById('inward-filter-type')?.value || '';
     const searchValue = document.getElementById('inward-search')?.value.trim().toLowerCase() || '';
     const selectedDate = document.getElementById('inward-filter-date')?.value || '';
     const showAllDates = document.getElementById('inward-show-all-dates')?.checked || false;
@@ -361,19 +309,14 @@ function renderInwardTableUI(records) {
     const filtered = records.filter(r => {
         const searchable = [r.id, r.yrType, r.yrCount, r.lot, r.wbLoom].map(value => String(value || '').toLowerCase());
         return (!activeDate || getRecordDate(r) === activeDate)
-            && (!filterType || r.type === filterType)
             && (!searchValue || searchable.some(value => value.includes(searchValue)));
     });
 
     tbody.innerHTML = filtered.map(r => {
             const usedMeters = Number(r.usedMeters || 0) || 0;
             const remainingMeters = Number(r.remainingMeters ?? (Number(r.wbLength || 0) - usedMeters)) || 0;
-            const specifications = r.type === 'yarn'
-                ? `Weight: ${r.yrWeight || 0} kg`
-                : `Ends: ${r.wbEnds || 0} | Loom: ${r.wbLoom || '—'} | Per m weight: ${Number(r.wbWeight || 0).toFixed(3)} kg/m | Remaining: ${remainingMeters} m`;
-            const metrics = r.type === 'yarn'
-                ? `${r.yrQty || 1} Rolls`
-                : `${r.wbLength || 0} m / ${remainingMeters} left`;
+            const specifications = `Ends: ${r.wbEnds || 0} | Loom: ${r.wbLoom || '—'} | Per m weight: ${Number(r.wbWeight || 0).toFixed(3)} kg/m | Remaining: ${remainingMeters} m`;
+            const metrics = `${r.wbLength || 0} m / ${remainingMeters} left`;
             const actions = canManage ? `
                 <div style="display:flex; gap:6px;">
                     <button class="btn btn-outline btn-sm action-edit-inward" data-id="${r.id}">✏️ Edit</button>
@@ -383,7 +326,7 @@ function renderInwardTableUI(records) {
 
             return `
                 <tr>
-                    <td><span class="type-tag ${r.type}">${r.type === 'yarn' ? '🧶 YARN' : '🪡 BEAM'}</span></td>
+                    <td><span class="type-tag beam">🪡 BEAM</span></td>
                     <td><strong style="font-family:var(--mono)">${r.id}</strong></td>
                     <td><strong>${r.yrType}</strong> <small style="color:var(--muted)">(${r.yrCount || '—'})</small></td>
                     <td style="font-size:12px; color:var(--muted)">${specifications}</td>

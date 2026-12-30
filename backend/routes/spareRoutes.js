@@ -88,11 +88,9 @@ router.post('/', async (req, res) => {
       }
 
       existing.code = '';
-      existing.machineType = '';
 
       if (payload.unit) existing.unit = payload.unit;
       if (payload.supplier !== undefined && payload.supplier !== null) existing.supplier = payload.supplier;
-      if (payload.minStock !== undefined && payload.minStock !== null) existing.minStock = Number(payload.minStock) || 0;
       if (payload.remarks !== undefined && payload.remarks !== null) existing.remarks = payload.remarks;
       if (payload.dateAdded) existing.dateAdded = payload.dateAdded;
 
@@ -105,7 +103,6 @@ router.post('/', async (req, res) => {
       outletId: String(payload.outletId || req.query.outletId || '').trim() || null,
       name,
       code: '',
-      machineType: '',
       cost: unitCost,
       quantity: qty,
       stockAdditions: qty > 0 ? [{
@@ -148,7 +145,6 @@ router.put('/:id', async (req, res) => {
     spare.unit = String(req.body.unit || spare.unit || 'Pcs');
     spare.cost = unitCost;
     spare.supplier = String(req.body.supplier || '').trim();
-    spare.minStock = Number(req.body.minStock) || 0;
     spare.dateAdded = req.body.dateAdded || spare.dateAdded;
     spare.remarks = String(req.body.remarks || '').trim();
     await spare.save();

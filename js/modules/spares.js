@@ -19,42 +19,75 @@ export function setupSpareHandlers() {
 
   const addPartNameInput = document.getElementById('sp-name');
   const addPartNameDropdown = document.getElementById('sp-name-dropdown');
+  let activeNameSuggestionIndex = -1;
+  const hideAddPartNameSuggestions = () => {
+    addPartNameDropdown?.classList.remove('is-visible');
+    addPartNameInput?.setAttribute('aria-expanded', 'false');
+    addPartNameInput?.removeAttribute('aria-activedescendant');
+    activeNameSuggestionIndex = -1;
+  };
+  const activateNameSuggestion = (index) => {
+    const options = [...addPartNameDropdown.querySelectorAll('.spare-name-suggestion')];
+    if (!options.length) return;
+
+    activeNameSuggestionIndex = (index + options.length) % options.length;
+    options.forEach((option, optionIndex) => {
+      const isActive = optionIndex === activeNameSuggestionIndex;
+      option.classList.toggle('is-active', isActive);
+      option.setAttribute('aria-selected', String(isActive));
+    });
+    const activeOption = options[activeNameSuggestionIndex];
+    addPartNameInput.setAttribute('aria-activedescendant', activeOption.id);
+    activeOption.scrollIntoView({ block: 'nearest' });
+  };
   const renderAddPartNameSuggestions = (query = '') => {
     if (!addPartNameDropdown) return;
 
     const normalizedQuery = String(query).trim().toLowerCase();
-    const matches = cachedSpares.filter(spare =>
-      String(spare.name || '').toLowerCase().includes(normalizedQuery)
-    ).slice(0, 10);
+    const matches = getSpareNameSuggestions(cachedSpares, normalizedQuery).slice(0, 8);
 
+    activeNameSuggestionIndex = -1;
+    addPartNameInput?.removeAttribute('aria-activedescendant');
     addPartNameDropdown.replaceChildren();
     if (!matches.length) {
-      addPartNameDropdown.style.display = 'none';
+      hideAddPartNameSuggestions();
       return;
     }
 
-    matches.forEach(spare => {
+    const heading = document.createElement('div');
+    heading.className = 'spare-suggestion-heading';
+    heading.textContent = normalizedQuery ? 'Matching spare parts' : 'Frequently used';
+    addPartNameDropdown.appendChild(heading);
+
+    matches.forEach((spare, index) => {
       const option = document.createElement('button');
       option.type = 'button';
-      option.style.cssText = 'width:100%; padding:10px 14px; border:0; border-bottom:1px solid #f1f5f9; background:#fff; cursor:pointer; font-size:13px; color:#0f172a; display:flex; justify-content:space-between; align-items:center; gap:10px; text-align:left;';
+      option.className = 'spare-name-suggestion';
+      option.id = `spare-name-option-${index}`;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
 
       const name = document.createElement('span');
-      name.style.fontWeight = '600';
+      name.className = 'spare-name-suggestion-name';
       name.textContent = spare.name;
 
-      const quantity = document.createElement('span');
-      quantity.style.cssText = 'color:#64748b; font-size:11px; white-space:nowrap;';
-      quantity.textContent = `${spare.quantity} ${spare.unit}`;
+      const usage = document.createElement('span');
+      usage.className = 'spare-name-suggestion-meta';
+      usage.textContent = spare.issueCount
+        ? `Used ${spare.issueCount}×`
+        : `Stock ${spare.quantity} ${spare.unit}`;
 
-      option.append(name, quantity);
+      option.append(name, usage);
       option.addEventListener('click', () => {
         addPartNameInput.value = spare.name;
-        addPartNameDropdown.style.display = 'none';
+        addPartNameInput.focus();
+        hideAddPartNameSuggestions();
       });
       addPartNameDropdown.appendChild(option);
     });
 
-    addPartNameDropdown.style.display = 'block';
+    addPartNameDropdown.classList.add('is-visible');
+    addPartNameInput.setAttribute('aria-expanded', 'true');
   };
   document.getElementById('btn-print-spare-matrix')?.addEventListener('click', printSpareMatrix);
 
@@ -64,7 +97,25 @@ export function setupSpareHandlers() {
   addPartNameInput?.addEventListener('focus', () => {
     renderAddPartNameSuggestions(addPartNameInput.value);
   });
-
+  addPartNameInput?.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      hideAddPartNameSuggestions();
+    } else if (
+      (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+      && addPartNameDropdown?.classList.contains('is-visible')
+    ) {
+      event.preventDefault();
+      const suggestionCount = addPartNameDropdown.querySelectorAll('.spare-name-suggestion').length;
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      const nextIndex = activeNameSuggestionIndex === -1
+        ? direction === 1 ? 0 : suggestionCount - 1
+        : activeNameSuggestionIndex + direction;
+      activateNameSuggestion(nextIndex);
+    } else if (event.key === 'Enter' && activeNameSuggestionIndex >= 0) {
+      event.preventDefault();
+      addPartNameDropdown.querySelectorAll('.spare-name-suggestion')[activeNameSuggestionIndex]?.click();
+    }
+  });
   // Add Spare Part Handler
   document.getElementById('btn-add-spare')?.addEventListener('click', async () => {
     const name = document.getElementById('sp-name').value.trim();
@@ -81,7 +132,6 @@ export function setupSpareHandlers() {
       cost: document.getElementById('sp-cost').value.trim() === ''
         ? null
         : parseFloat(document.getElementById('sp-cost').value),
-      minStock: parseFloat(document.getElementById('sp-min').value) || 0,
       dateAdded: document.getElementById('sp-date').value || new Date().toISOString(),
       remarks: document.getElementById('sp-remarks').value.trim()
     };
@@ -216,7 +266,7 @@ export function setupSpareHandlers() {
     if (!target) return;
     const clickedInsideAddPartName = addPartNameInput?.contains(target) || addPartNameDropdown?.contains(target);
     if (!clickedInsideAddPartName && addPartNameDropdown) {
-      addPartNameDropdown.style.display = 'none';
+      closeSpareNameSuggestions();
     }
     const clickedInside = partSearchInput?.contains(target) || partDropdown?.contains(target);
     if (!clickedInside && partDropdown) {
@@ -281,13 +331,12 @@ export function setupSpareHandlers() {
     document.getElementById('sp-unit').value = spare.unit || 'Pcs';
     document.getElementById('sp-supplier').value = spare.supplier || '';
     document.getElementById('sp-cost').value = spare.cost ?? '';
-    document.getElementById('sp-min').value = spare.minStock ?? '';
     document.getElementById('sp-date').value = spare.dateAdded ? getDateKey(spare.dateAdded) : '';
     document.getElementById('sp-remarks').value = spare.remarks || '';
     document.getElementById('spare-form-title').textContent = 'Edit Spare Part';
     document.getElementById('btn-add-spare').textContent = 'Save Changes';
     document.getElementById('btn-cancel-edit-spare').style.display = 'inline-block';
-    document.getElementById('sp-name-dropdown').style.display = 'none';
+    closeSpareNameSuggestions();
     document.getElementById('spare-form-title').scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
@@ -322,6 +371,38 @@ export async function renderSparesTable() {
   } catch (err) {
     showToast('Failed to load Spare Parts data', 'error');
   }
+}
+
+function getSpareNameSuggestions(spares, query) {
+  const suggestions = new Map();
+  spares.forEach(spare => {
+    const name = String(spare.name || '').trim();
+    const key = name.toLowerCase();
+    if (!key || !key.includes(query)) return;
+    const existing = suggestions.get(key);
+    const issueCount = (spare.issuances || []).length;
+    if (existing) {
+      existing.issueCount += issueCount;
+      existing.quantity += Number(spare.quantity) || 0;
+      return;
+    }
+    suggestions.set(key, {
+      name,
+      issueCount,
+      quantity: Number(spare.quantity) || 0,
+      unit: spare.unit || 'Pcs'
+    });
+  });
+  return [...suggestions.values()].sort((left, right) =>
+    right.issueCount - left.issueCount || left.name.localeCompare(right.name)
+  );
+}
+
+function closeSpareNameSuggestions() {
+  document.getElementById('sp-name-dropdown')?.classList.remove('is-visible');
+  const input = document.getElementById('sp-name');
+  input?.setAttribute('aria-expanded', 'false');
+  input?.removeAttribute('aria-activedescendant');
 }
 
 function refreshIssueYearFilter() {
@@ -398,7 +479,7 @@ function renderInventoryTable(spares) {
   );
 
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="${isAdmin ? 10 : 9}" style="text-align:center; color:#94a3b8; padding:22px;">No matching spare parts found</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${isAdmin ? 9 : 8}" style="text-align:center; color:#94a3b8; padding:22px;">No matching spare parts found</td></tr>`;
   } else {
     tbody.innerHTML = filtered.map(s => {
     const totalIssued = s.issuances ? s.issuances.reduce((acc, i) => acc + i.qtyIssued, 0) : 0;
@@ -408,11 +489,6 @@ function renderInventoryTable(spares) {
         ? total + Number(addition.quantity || 0)
         : total;
     }, 0);
-    const isLow = s.quantity <= s.minStock;
-    const statusBadge = isLow
-      ? `<span style="background:#fee2e2; color:#dc2626; padding:2px 8px; border-radius:4px; font-weight:600; font-size:11px;">Low Stock</span>`
-      : `<span style="background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:4px; font-weight:600; font-size:11px;">In Stock</span>`;
-
     const deleteCell = `<td style="padding:10px; white-space:nowrap;">
       ${isAdmin ? `<button onclick="editSpareItem('${s._id}')" title="Edit spare part" style="border:none; background:none; cursor:pointer; color:#2563eb; font-size:14px; margin-right:8px;">✏️</button>` : ''}
       <button onclick="deleteSpareItem('${s._id}')" title="Delete spare part" style="border:none; background:none; cursor:pointer; color:#ef4444; font-size:14px;">🗑️</button>
@@ -428,7 +504,6 @@ function renderInventoryTable(spares) {
         <td style="padding:10px;">${s.unit}</td>
         <td style="padding:10px;">${formatUnitCost(s.cost)}</td>
         <td style="padding:10px;">${s.supplier || '—'}</td>
-        <td style="padding:10px;">${statusBadge}</td>
         ${deleteCell}
       </tr>
     `;
@@ -833,14 +908,13 @@ function clearForm(type) {
   if (type === 'add') {
     editingSpareId = null;
     document.getElementById('sp-name').value = '';
-    document.getElementById('sp-name-dropdown').style.display = 'none';
+    closeSpareNameSuggestions();
     document.getElementById('sp-qty').value = '';
     document.getElementById('sp-qty').disabled = false;
     document.getElementById('sp-qty-label').textContent = 'QUANTITY *';
     document.getElementById('sp-unit').value = 'Pcs';
     document.getElementById('sp-supplier').value = '';
     document.getElementById('sp-cost').value = '';
-    document.getElementById('sp-min').value = '';
     document.getElementById('sp-date').value = new Date().toISOString().split('T')[0];
     document.getElementById('sp-remarks').value = '';
     document.getElementById('spare-form-title').textContent = 'Add Spare Part';
